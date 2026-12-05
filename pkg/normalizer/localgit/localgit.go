@@ -15,10 +15,10 @@ import (
 
 // Normalizer is the implementation of the normalizer
 type Normalizer struct {
-	version string
-	name    string
-	slug    string
-	projectDir     string
+	version    string
+	name       string
+	slug       string
+	projectDir string
 }
 
 // GetName returns the name of the normalizer
@@ -90,9 +90,9 @@ func (n Normalizer) Denormalize(spec v1.Spec) (map[string]string, error) {
 // NewNormalizer gets an instance of the normalizer
 func NewNormalizer(projectDir string) Normalizer {
 	entity := Normalizer{
-		version: "0.3.0",
-		name:    "Local Git Repository",
-		slug:    "local-git",
+		version:    "0.3.0",
+		name:       "Local Git Repository",
+		slug:       "local-git",
 		projectDir: projectDir,
 	}
 

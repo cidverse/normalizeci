@@ -37,11 +37,11 @@ func GetNormalizers(opts Options) ([]api.Normalizer, error) {
 	}
 
 	return []api.Normalizer{
-		appveyor.NewNormalizer(),
-		azuredevops.NewNormalizer(),
-		circleci.NewNormalizer(),
-		githubactions.NewNormalizer(),
-		gitlabci.NewNormalizer(),
+		appveyor.NewNormalizer().WithProjectDir(opts.ProjectDir),
+		azuredevops.NewNormalizer().WithProjectDir(opts.ProjectDir),
+		circleci.NewNormalizer().WithProjectDir(opts.ProjectDir),
+		githubactions.NewNormalizer().WithProjectDir(opts.ProjectDir),
+		gitlabci.NewNormalizer().WithProjectDir(opts.ProjectDir),
 		localgit.NewNormalizer(opts.ProjectDir),
 	}, nil
 }

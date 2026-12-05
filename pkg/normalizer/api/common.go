@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/cidverse/go-vcs/vcsutil"
 	v1 "github.com/cidverse/normalizeci/pkg/ncispec/v1"
 )
 
@@ -61,6 +62,15 @@ func GetEnvironmentMerge(env []string, overwrite []string) map[string]string {
 	}
 
 	return data
+}
+
+// ResolveProjectDir returns projectDir if set, otherwise the project directory is detected from the working directory
+func ResolveProjectDir(projectDir string) (string, error) {
+	if projectDir != "" {
+		return projectDir, nil
+	}
+
+	return vcsutil.FindProjectDirectoryFromWorkDir()
 }
 
 // GetWorkingDirectory returns the current working directory

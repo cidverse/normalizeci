@@ -5,7 +5,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/cidverse/go-vcs/vcsutil"
 	"github.com/cidverse/normalizeci/pkg/ncispec/common"
 	v1 "github.com/cidverse/normalizeci/pkg/ncispec/v1"
 	"github.com/cidverse/normalizeci/pkg/normalizer/api"
@@ -54,7 +53,7 @@ func (n Normalizer) Normalize(env map[string]string) (v1.Spec, error) {
 	nci.Pipeline.Url = fmt.Sprintf("%s%s/_build/results?buildId=%s", env["SYSTEM_TEAMFOUNDATIONSERVERURI"], env["SYSTEM_TEAMPROJECT"], env["BUILD_BUILDID"])
 
 	// repository
-	projectDir, err := vcsutil.FindProjectDirectoryFromWorkDir()
+	projectDir, err := api.ResolveProjectDir(n.projectDir)
 	if err != nil {
 		return nci, fmt.Errorf("failed to find project directory: %v", err)
 	}

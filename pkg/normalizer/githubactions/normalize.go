@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cidverse/go-vcs/vcsutil"
 	"github.com/cidverse/normalizeci/pkg/ncispec/common"
 	v1 "github.com/cidverse/normalizeci/pkg/ncispec/v1"
 	"github.com/cidverse/normalizeci/pkg/nciutil"
@@ -63,7 +62,7 @@ func (n Normalizer) Normalize(env map[string]string) (v1.Spec, error) {
 	}
 
 	// repository
-	projectDir, err := vcsutil.FindProjectDirectoryFromWorkDir()
+	projectDir, err := api.ResolveProjectDir(n.projectDir)
 	if err != nil {
 		return nci, fmt.Errorf("failed to find project directory: %v", err)
 	}

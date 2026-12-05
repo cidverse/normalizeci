@@ -25,7 +25,7 @@ type Worker struct {
 
 type Pipeline struct {
 	Id           string            `env:"NCI_PIPELINE_ID" validate:"required"`
-	Trigger      string            `env:"NCI_PIPELINE_TRIGGER" validate:"required,oneof=cli manual push trigger api schedule pull_request build"` // What triggered the pipeline. (ie. manual/push/trigger/api/schedule/pull_request/build)
+	Trigger      string            `env:"NCI_PIPELINE_TRIGGER" validate:"required,oneof=cli manual push trigger api schedule merge_request build unknown"` // What triggered the pipeline. (ie. cli/manual/push/trigger/api/schedule/merge_request/build/unknown)
 	StageId      string            `env:"NCI_PIPELINE_STAGE_ID"`
 	StageName    string            `env:"NCI_PIPELINE_STAGE_NAME" validate:"required"`         // Human-readable name of the current stage.
 	StageSlug    string            `env:"NCI_PIPELINE_STAGE_SLUG" validate:"required,is-slug"` // Slug of the current stage.

@@ -5,6 +5,8 @@ type Normalizer struct {
 	version string
 	name    string
 	slug    string
+
+	projectDir string
 }
 
 // GetName returns the name of the normalizer
@@ -20,6 +22,12 @@ func (n Normalizer) GetSlug() string {
 // Check if this package can handle the current environment
 func (n Normalizer) Check(env map[string]string) bool {
 	return env["GITLAB_CI"] == "true"
+}
+
+// WithProjectDir returns a copy of the normalizer using the given project directory, an empty value will detect the project directory from the working directory
+func (n Normalizer) WithProjectDir(projectDir string) Normalizer {
+	n.projectDir = projectDir
+	return n
 }
 
 // NewNormalizer gets a instance of the normalizer
