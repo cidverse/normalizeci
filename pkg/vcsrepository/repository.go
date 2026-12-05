@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cidverse/go-vcs"
 	v1 "github.com/cidverse/normalizeci/pkg/ncispec/v1"
@@ -98,6 +99,9 @@ func GetVCSRepositoryInformation(dir string) (RepositoryInformation, error) {
 	result.Commit.CommitterName = commit.Committer.Name
 	result.Commit.CommitterEmail = commit.Committer.Email
 	result.Commit.Count = strconv.Itoa(0)
+	if !commit.CommittedAt.IsZero() {
+		result.Commit.Timestamp = commit.CommittedAt.UTC().Format(time.RFC3339)
+	}
 
 	// TODO: commit count (only if clone is not shallow)
 

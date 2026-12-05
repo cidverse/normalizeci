@@ -83,6 +83,7 @@ type Commit struct {
 	Title          string `env:"NCI_COMMIT_TITLE" validate:"required"`           // The title of the latest commit on the current reference.
 	Description    string `env:"NCI_COMMIT_DESCRIPTION"`                         // The description of the latest commit on the current reference.
 	Count          string `env:"NCI_COMMIT_COUNT" validate:"required"`           // The total amount of commits inside the current reference, can be used as build number.
+	Timestamp      string `env:"NCI_COMMIT_TIMESTAMP"`                           // The commit timestamp in UTC, ISO 8601 / RFC 3339 format. (ex: `2024-01-02T15:04:05Z`)
 }
 
 type MergeRequest struct {
