@@ -5,5 +5,9 @@ import (
 )
 
 func (n Normalizer) Denormalize(spec v1.Spec) (map[string]string, error) {
-	return make(map[string]string), nil
+	data := make(map[string]string)
+
+	data["GITHUB_ACTIONS"] = "true"
+
+	return data, nil
 }

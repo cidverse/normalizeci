@@ -13,10 +13,62 @@ import (
 	"github.com/cidverse/normalizeci/pkg/normalizer/api"
 	"github.com/google/go-github/v93/github"
 	"github.com/gosimple/slug"
-	"golang.org/x/oauth2"
 )
 
 var githubMockClient *http.Client
+
+// GetGitHubToken returns the token to access the github api of the given host
+func GetGitHubToken(host string) string {
+	if len(os.Getenv(api.ToEnvName(host)+"_TOKEN")) > 0 {
+		return os.Getenv(api.ToEnvName(host) + "_TOKEN")
+	} else if os.Getenv("GITHUB_ACTIONS") == "true" && len(os.Getenv("GITHUB_TOKEN")) > 0 && IsGitHubActionsServerHost(host) {
+		return os.Getenv("GITHUB_TOKEN")
+	} else if len(os.Getenv("GH_TOKEN")) > 0 {
+		return os.Getenv("GH_TOKEN")
+	}
+
+	return ""
+}
+
+// IsGitHubActionsServerHost checks if the host is the github server running the current workflow (GITHUB_SERVER_URL)
+func IsGitHubActionsServerHost(host string) bool {
+	serverHost, err := api.GetHostFromURL(os.Getenv("GITHUB_SERVER_URL"))
+	if err != nil || serverHost == "" {
+		return host == "github.com" // GITHUB_SERVER_URL is always set in GitHub Actions, default to github.com
+	}
+
+	return host == serverHost
+}
+
+// GetGitHubAPIURL returns the api url for the given host, GITHUB_API_URL is preferred if the host is the server running the current workflow
+func GetGitHubAPIURL(host string) string {
+	if os.Getenv("GITHUB_API_URL") != "" && os.Getenv("GITHUB_SERVER_URL") != "" && IsGitHubActionsServerHost(host) {
+		return os.Getenv("GITHUB_API_URL")
+	}
+	if host == "" || host == "github.com" {
+		return ""
+	}
+
+	return "https://" + host + "/api/v3" // GitHub Enterprise Server
+}
+
+// NewGitHubClient creates a github api client, an empty or default apiURL will use api.github.com
+func NewGitHubClient(apiURL string, token string, httpClient *http.Client) (*github.Client, error) {
+	var opts []github.ClientOptionsFunc
+	if httpClient != nil {
+		opts = append(opts, github.WithHTTPClient(httpClient))
+	} else if token != "" {
+		opts = append(opts, github.WithAuthToken(token))
+	}
+
+	apiURL = strings.TrimSuffix(apiURL, "/")
+	if apiURL != "" && apiURL != "https://api.github.com" {
+		uploadURL := strings.TrimSuffix(apiURL, "/api/v3") + "/api/uploads/"
+		opts = append(opts, github.WithEnterpriseURLs(apiURL, uploadURL))
+	}
+
+	return github.NewClient(opts...)
+}
 
 func GetProjectDetailsGitHub(host string, repoRemote string) (v1.Project, error) {
 	result := v1.Project{}
@@ -26,28 +78,12 @@ func GetProjectDetailsGitHub(host string, repoRemote string) (v1.Project, error)
 	}
 	repoPathSplit := strings.SplitN(repoPath, "/", 2)
 
-	ghToken := ""
-	if len(os.Getenv(api.ToEnvName(host)+"_TOKEN")) > 0 {
-		ghToken = os.Getenv(api.ToEnvName(host) + "_TOKEN")
-	} else if len(os.Getenv("GITHUB_ACTIONS")) > 0 && len(os.Getenv("GITHUB_TOKEN")) > 0 {
-		ghToken = os.Getenv("GITHUB_TOKEN")
-	} else if len(os.Getenv("GH_TOKEN")) > 0 {
-		ghToken = os.Getenv("GH_TOKEN")
+	if len(repoPathSplit) != 2 {
+		return result, fmt.Errorf("invalid repository path: %s", repoPath)
 	}
 
 	ctx := context.Background()
-	client, err := github.NewClient()
-
-	if len(ghToken) > 0 {
-		ts := oauth2.StaticTokenSource(
-			&oauth2.Token{AccessToken: ghToken},
-		)
-		tc := oauth2.NewClient(ctx, ts)
-		client, err = github.NewClient(github.WithHTTPClient(tc))
-	}
-	if githubMockClient != nil {
-		client, err = github.NewClient(github.WithHTTPClient(githubMockClient))
-	}
+	client, err := NewGitHubClient(GetGitHubAPIURL(host), GetGitHubToken(host), githubMockClient)
 	if err != nil {
 		return result, fmt.Errorf("creating github client: %w", err)
 	}

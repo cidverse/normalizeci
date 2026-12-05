@@ -32,7 +32,7 @@ func TestParseGithubWorkflowDispatchEvent(t *testing.T) {
 	}
 
 	// Call the function and check the result
-	event, err := ParseGithubEvent("PushEvent", eventFile.Name())
+	event, err := ParseGithubEvent("workflow_dispatch", eventFile.Name())
 	if err != nil {
 		t.Fatalf("Failed to parse test event: %s", err)
 	}
@@ -54,7 +54,7 @@ func TestParseGithubPREvent(t *testing.T) {
 	}
 
 	// Call the function and check the result
-	event, err := ParseGithubEvent("PullRequestEvent", eventFile.Name())
+	event, err := ParseGithubEvent("pull_request", eventFile.Name())
 	if err != nil {
 		t.Fatalf("Failed to parse test event: %s", err)
 	}
@@ -67,4 +67,42 @@ func TestParseGithubPREvent(t *testing.T) {
 	// content
 	assert.Equal(t, 17, githubEvent.PullRequest.GetNumber())
 	assert.Equal(t, "311b1ba11b054c4aab8baeca5ea21efb0e591380", githubEvent.PullRequest.GetBase().GetSHA())
+}
+
+//go:embed examples/push.json
+var pushJSON string
+
+func TestParseGithubEventRepository(t *testing.T) {
+	repo := parseGithubEventRepository([]byte(pushJSON))
+	assert.NotNil(t, repo)
+	assert.Equal(t, int64(598298087), repo.ID)
+	assert.Equal(t, "cidverse/test", repo.FullName)
+	assert.Equal(t, "cidverse", repo.Owner.Login)
+	assert.Equal(t, "main", repo.DefaultBranch)
+
+	assert.Nil(t, parseGithubEventRepository([]byte(`{}`)))
+	assert.Nil(t, parseGithubEventRepository([]byte(`invalid`)))
+}
+
+func TestParseGithubEventMissingFile(t *testing.T) {
+	_, err := ParseGithubEvent("push", "")
+	assert.Error(t, err)
+}
+
+func TestSplitRepositoryPath(t *testing.T) {
+	owner, name, err := splitRepositoryPath("cidverse/normalizeci")
+	assert.NoError(t, err)
+	assert.Equal(t, "cidverse", owner)
+	assert.Equal(t, "normalizeci", name)
+
+	for _, input := range []string{"", "cidverse", "cidverse/", "/normalizeci"} {
+		_, _, err = splitRepositoryPath(input)
+		assert.Error(t, err, "input: %q", input)
+	}
+}
+
+func TestGetGithubWorkflowRunInvalidRepository(t *testing.T) {
+	// must not panic
+	_, _, err := GetGithubWorkflowRun("", "", "invalid", "1")
+	assert.Error(t, err)
 }

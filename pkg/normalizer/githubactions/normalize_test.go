@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	v1 "github.com/cidverse/normalizeci/pkg/ncispec/v1"
 	"github.com/cidverse/normalizeci/pkg/nciutil"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
@@ -70,8 +71,8 @@ func TestNormalizer_Normalize_Pipeline(t *testing.T) {
 	assert.Equal(t, "ci", normalized.Pipeline.StageName)
 	assert.Equal(t, "ci", normalized.Pipeline.StageSlug)
 	assert.Equal(t, "2303126757-build", normalized.Pipeline.JobId)
-	assert.Equal(t, "__run", normalized.Pipeline.JobName)
-	assert.Equal(t, "run", normalized.Pipeline.JobSlug)
+	assert.Equal(t, "build", normalized.Pipeline.JobName)
+	assert.Equal(t, "build", normalized.Pipeline.JobSlug)
 	assert.NotNil(t, normalized.Pipeline.JobStartedAt)
 	assert.Equal(t, "1", normalized.Pipeline.Attempt)
 	assert.Equal(t, ".github/workflows/ci.yml", normalized.Pipeline.ConfigFile)
@@ -129,4 +130,140 @@ func TestNormalizer_Normalize_WorkflowAPI(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "2022-05-10T20:20:59Z", normalized.Pipeline.JobStartedAt)
 	assert.Equal(t, ".github/workflows/ci.yml", normalized.Pipeline.ConfigFile)
+}
+
+func TestNormalizer_Normalize_WorkerSelfHosted(t *testing.T) {
+	nciutil.MockVCSClient(t)
+
+	var normalizer = NewNormalizer()
+	var normalized, err = normalizer.Normalize(map[string]string{
+		"RUNNER_NAME":        "my-runner",
+		"RUNNER_ENVIRONMENT": "self-hosted",
+		"RUNNER_OS":          "Linux",
+		"RUNNER_ARCH":        "ARM64",
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "my-runner", normalized.Worker.Id)
+	assert.Equal(t, "my-runner", normalized.Worker.Name)
+	assert.Equal(t, "github_self_hosted", normalized.Worker.Type)
+	assert.Equal(t, "linux", normalized.Worker.OS)
+	assert.Equal(t, "linux/arm64", normalized.Worker.Arch)
+}
+
+func TestNormalizer_Normalize_PullRequestFallback(t *testing.T) {
+	nciutil.MockVCSClient(t)
+
+	var normalizer = NewNormalizer()
+	var normalized, err = normalizer.Normalize(map[string]string{
+		"GITHUB_EVENT_NAME": "pull_request",
+		"GITHUB_REF":        "refs/pull/17/merge",
+		"GITHUB_REF_NAME":   "17/merge",
+		"GITHUB_HEAD_REF":   "feat/new-feature",
+		"GITHUB_BASE_REF":   "main",
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "merge_request", normalized.Pipeline.Trigger)
+	assert.Equal(t, "17", normalized.MergeRequest.Id)
+	assert.Equal(t, "feat/new-feature", normalized.MergeRequest.SourceBranchName)
+	assert.Equal(t, "main", normalized.MergeRequest.TargetBranchName)
+	// pull_request events use the source branch, not the merge ref
+	assert.Equal(t, "branch", normalized.Commit.RefType)
+	assert.Equal(t, "feat/new-feature", normalized.Commit.RefName)
+	assert.Equal(t, "branch/feat/new-feature", normalized.Commit.RefPath)
+	assert.Equal(t, "feat-new-feature", normalized.Commit.RefSlug)
+	assert.Equal(t, "refs/heads/feat/new-feature", normalized.Commit.RefVCS)
+}
+
+func TestNormalizer_Normalize_Tag(t *testing.T) {
+	nciutil.MockVCSClient(t)
+
+	var normalizer = NewNormalizer()
+	var normalized, err = normalizer.Normalize(map[string]string{
+		"GITHUB_EVENT_NAME":   "push",
+		"GITHUB_REF":          "refs/tags/v1.2.3",
+		"GITHUB_REF_NAME":     "v1.2.3",
+		"GITHUB_REF_TYPE":     "tag",
+		"GITHUB_REPOSITORY":   "cidverse/cienvsamples",
+		"GITHUB_WORKFLOW_REF": "cidverse/cienvsamples/.github/workflows/release.yml@refs/tags/v1.2.3",
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "tag", normalized.Commit.RefType)
+	assert.Equal(t, "v1.2.3", normalized.Commit.RefName)
+	assert.Equal(t, "tag/v1.2.3", normalized.Commit.RefPath)
+	assert.Equal(t, "refs/tags/v1.2.3", normalized.Commit.RefVCS)
+	assert.Equal(t, "1.2.3", normalized.Commit.RefRelease)
+	assert.Equal(t, ".github/workflows/release.yml", normalized.Pipeline.ConfigFile)
+}
+
+func TestGithubTriggerNormalize(t *testing.T) {
+	cases := map[string]string{
+		"push":                "push",
+		"pull_request":        "merge_request",
+		"pull_request_target": "merge_request",
+		"merge_group":         "merge_request",
+		"schedule":            "schedule",
+		"workflow_dispatch":   "manual",
+		"repository_dispatch": "api",
+		"workflow_run":        "build",
+		"issue_comment":       "unknown",
+		"":                    "unknown",
+	}
+	for input, expected := range cases {
+		assert.Equal(t, expected, githubTriggerNormalize(input), "input: %q", input)
+	}
+}
+
+func TestGithubWorkflowPath(t *testing.T) {
+	assert.Equal(t, ".github/workflows/ci.yml", githubWorkflowPath("octocat/hello-world/.github/workflows/ci.yml@refs/heads/main", "octocat/hello-world"))
+	assert.Equal(t, ".github/workflows/ci.yml", githubWorkflowPath("octocat/hello-world/.github/workflows/ci.yml@refs/pull/1/merge", "octocat/hello-world"))
+	assert.Equal(t, "", githubWorkflowPath("", "octocat/hello-world"))
+}
+
+func TestGithubWorkerArch(t *testing.T) {
+	assert.Equal(t, "linux/amd64", githubWorkerArch("Linux", "X64"))
+	assert.Equal(t, "darwin/arm64", githubWorkerArch("macOS", "ARM64"))
+	assert.Equal(t, "windows/386", githubWorkerArch("Windows", "X86"))
+	assert.Equal(t, runtime.GOOS+"/"+runtime.GOARCH, githubWorkerArch("", ""))
+}
+
+func TestGithubProjectFallback(t *testing.T) {
+	repo := parseGithubEventRepository([]byte(pushJSON))
+	project := githubProject(v1.Project{}, map[string]string{
+		"GITHUB_SERVER_URL":       "https://github.com",
+		"GITHUB_REPOSITORY":       "cidverse/test",
+		"GITHUB_REPOSITORY_ID":    "598298087",
+		"GITHUB_REPOSITORY_OWNER": "cidverse",
+	}, repo)
+
+	assert.Equal(t, "598298087", project.ID)
+	assert.Equal(t, "test", project.Name)
+	assert.Equal(t, "test", project.NameSlug)
+	assert.Equal(t, "cidverse/test", project.Path)
+	assert.Equal(t, "cidverse-test", project.PathSlug)
+	assert.Equal(t, "cidverse", project.Namespace)
+	assert.Equal(t, "cidverse", project.NamespaceSlug)
+	assert.Equal(t, "main", project.DefaultBranch)
+	assert.Equal(t, "https://api.github.com/repos/cidverse/test/issues/{ID}", project.IssueUrl)
+	assert.Equal(t, "0", project.Stargazers)
+	assert.Equal(t, "https://github.com/cidverse/test", project.Url)
+}
+
+func TestGithubProjectEnvOnly(t *testing.T) {
+	project := githubProject(v1.Project{}, map[string]string{
+		"GITHUB_REPOSITORY": "cidverse/test",
+	}, nil)
+
+	assert.Equal(t, "", project.ID)
+	assert.Equal(t, "test", project.Name)
+	assert.Equal(t, "cidverse/test", project.Path)
+	assert.Equal(t, "", project.Namespace)
+}
+
+func TestNormalizer_Denormalize(t *testing.T) {
+	data, err := NewNormalizer().Denormalize(v1.Spec{})
+	assert.NoError(t, err)
+	assert.Equal(t, "true", data["GITHUB_ACTIONS"])
 }

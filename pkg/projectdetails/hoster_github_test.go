@@ -31,3 +31,32 @@ func TestGetProjectDetailsGitHub(t *testing.T) {
 	assert.Equal(t, "https://github.com/cidverse/normalizeci", details.Url)
 	assert.Equal(t, "main", details.DefaultBranch)
 }
+
+func TestGetGitHubAPIURL(t *testing.T) {
+	t.Setenv("GITHUB_SERVER_URL", "https://ghes.example.com")
+	t.Setenv("GITHUB_API_URL", "https://ghes.example.com/api/v3")
+
+	assert.Equal(t, "https://ghes.example.com/api/v3", GetGitHubAPIURL("ghes.example.com"))
+	assert.Equal(t, "", GetGitHubAPIURL("github.com"))
+	assert.Equal(t, "https://other.example.com/api/v3", GetGitHubAPIURL("other.example.com"))
+}
+
+func TestGetGitHubToken(t *testing.T) {
+	t.Setenv("GITHUB_COM_TOKEN", "")
+	t.Setenv("GHES_EXAMPLE_COM_TOKEN", "")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("GITHUB_TOKEN", "workflow-token")
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
+
+	assert.Equal(t, "workflow-token", GetGitHubToken("github.com"))
+	// workflow token must not be sent to other hosts
+	assert.Equal(t, "", GetGitHubToken("ghes.example.com"))
+}
+
+func TestNewGitHubClientEnterprise(t *testing.T) {
+	client, err := NewGitHubClient("https://ghes.example.com/api/v3", "", nil)
+	assert.NoError(t, err)
+	assert.Equal(t, "https://ghes.example.com/api/v3/", client.BaseURL())
+	assert.Equal(t, "https://ghes.example.com/api/uploads/", client.UploadURL())
+}
