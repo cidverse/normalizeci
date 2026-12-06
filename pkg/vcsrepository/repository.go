@@ -39,7 +39,8 @@ func GetVCSRepositoryInformation(dir string) (RepositoryInformation, error) {
 
 	// repository type and remote
 	result.Repository.Kind = client.VCSType()
-	result.Repository.Remote = client.VCSRemote()
+	// strip credentials (e.g. GitLab CI sets origin to CI_REPOSITORY_URL, which embeds the job token)
+	result.Repository.Remote = StripRemoteCredentials(client.VCSRemote())
 	result.Repository.HostServer = client.VCSHostServer(result.Repository.Remote)
 	result.Repository.HostServerSlug = slug.Make(result.Repository.HostServer)
 	result.Repository.HostType = client.VCSHostType(result.Repository.HostServer)
