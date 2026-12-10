@@ -113,6 +113,7 @@ func (n Normalizer) Normalize(env map[string]string) (v1.Spec, error) {
 	nci.Project.Url = nciutil.FirstNonEmpty([]string{nciutil.GetValueFromMap(env, "CI_PROJECT_URL"), projectData.Url})
 	nci.Project.Dir = projectDir
 	nci.Project.UID = api.GetProjectUID(nci.Repository, nci.Project)
+	nci.Project.PagesUrl = api.GetPagesURL(env, nci.Repository, nci.Project)
 
 	// flags
 	if _, ok := env["CI_DEPLOY_FREEZE"]; ok {

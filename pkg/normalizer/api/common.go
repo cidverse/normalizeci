@@ -123,3 +123,28 @@ func GetProjectUID(repository v1.Repository, project v1.Project) string {
 
 	return fmt.Sprintf("%s-%s", repository.HostServerSlug, project.ID)
 }
+
+// GetPagesURL returns the pages url of the project (explicit NCI_PROJECT_PAGES_URL, GitLab CI_PAGES_URL or GitHub Pages on github.com)
+func GetPagesURL(env map[string]string, repository v1.Repository, project v1.Project) string {
+	if v := env["NCI_PROJECT_PAGES_URL"]; v != "" {
+		return v
+	}
+	if v := env["CI_PAGES_URL"]; v != "" {
+		return v
+	}
+
+	if repository.HostServer == "github.com" {
+		owner, repo, ok := strings.Cut(project.Path, "/")
+		if !ok || owner == "" || repo == "" {
+			return ""
+		}
+		owner = strings.ToLower(owner)
+		if strings.EqualFold(repo, owner+".github.io") {
+			return fmt.Sprintf("https://%s.github.io/", owner)
+		}
+
+		return fmt.Sprintf("https://%s.github.io/%s/", owner, repo)
+	}
+
+	return ""
+}

@@ -65,6 +65,7 @@ type Project struct {
 	Dir           string `env:"NCI_PROJECT_DIR" validate:"required"`                    // Project directory on the local filesystem.
 	Url           string `env:"NCI_PROJECT_URL"`                                        // Project URL
 	DefaultBranch string `env:"NCI_PROJECT_DEFAULT_BRANCH"`                             // The default branch
+	PagesUrl      string `env:"NCI_PROJECT_PAGES_URL"`                                  // Pages URL of the project, for use with static site generators.
 }
 
 type Commit struct {

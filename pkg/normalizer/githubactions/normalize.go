@@ -92,6 +92,7 @@ func (n Normalizer) Normalize(env map[string]string) (v1.Spec, error) {
 	nci.Project = githubProject(projectData, env, eventRepository)
 	nci.Project.Dir = projectDir
 	nci.Project.UID = api.GetProjectUID(nci.Repository, nci.Project)
+	nci.Project.PagesUrl = api.GetPagesURL(env, nci.Repository, nci.Project)
 
 	// flags
 	nci.Flags.DeployFreeze = "false"
