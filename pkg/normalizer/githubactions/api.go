@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/cidverse/normalizeci/pkg/projectdetails"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 var githubMockClient *http.Client
